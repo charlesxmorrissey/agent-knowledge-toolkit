@@ -336,6 +336,9 @@ python3 -m unittest discover -s tests
 - `akt doctor` — one read-only command that makes sure that the install and the knowledge
   base are healthy, with the fix command for each problem. `/resume` runs it at the start
   of a session.
+- Each command that commits the knowledge base also packs its git objects when about 500
+  of them are loose. Each commit stores a new copy of the ledger, and git's own limit of
+  6,700 objects let a knowledge base reach 87 MB of objects for 2.6 MB of stories.
 - Ledger upkeep: `learn merge` folds two entries that are the same lesson into one, and
   `learn scores` keeps the `learn match` scores from real runs as data for a score cutoff.
 

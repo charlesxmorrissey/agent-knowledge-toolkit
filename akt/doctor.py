@@ -13,10 +13,11 @@ from akt import story as story_mod
 from akt.frontmatter import parse_frontmatter
 from akt.install import IMPORT_LINE, REPO_ROOT
 
-# Loose objects above this size get a `git gc` hint. The tool commits on every
-# operation and nothing packs the objects, so the number only grows: a real
-# knowledge base reached 87 MB before anyone saw it, and grew 8.8 MB in the day
-# after a `git gc`. 50 MB is about a week of heavy use, so the hint is rare.
+# Loose objects above this size get a `git gc` hint. A real knowledge base
+# reached 87 MB before anyone saw it, and grew 8.8 MB in the day after a
+# `git gc`. `commit_kb` now packs at about 500 objects (issue #90), so this
+# check only fails when that pack does not run, for example on a knowledge
+# base that something other than akt commits to.
 LOOSE_LIMIT_KIB = 50 * 1024
 
 

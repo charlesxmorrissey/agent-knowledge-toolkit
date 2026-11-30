@@ -100,6 +100,27 @@ def commit_times(kb, subdir):
     return times
 
 
+# Loose objects that start a pack. Git's own default is 6,700, and every akt
+# operation commits a new copy of the ledger, so a real knowledge base sat at
+# 6,573 objects and 87 MB and was never packed (issue #90).
+GC_AUTO = 500
+
+
+def _pack_if_needed(kb):
+    """Pack the loose objects when there are about GC_AUTO of them or more.
+
+    The call names the limit itself and does not rely on the knowledge base's
+    git config: a commit on git 2.56 starts `git maintenance run --auto` with
+    the geometric strategy, which does not read gc.auto, so a lower gc.auto in
+    the config packed nothing. `git gc --auto` reads it on every version.
+    Git counts one object directory and not all of them, so the pack starts
+    near the limit, not exactly at it. It runs in the foreground, so the
+    pack is complete when the command returns. A failure is ignored, like every other git trouble here.
+    """
+    _git(kb, "-c", "gc.auto={}".format(GC_AUTO), "-c", "gc.autoDetach=false",
+         "gc", "--auto", "--quiet")
+
+
 def commit_kb(kb, message):
     """add -A, commit, and push (if an origin exists). Returns a status line."""
     kb = Path(kb)
@@ -111,6 +132,7 @@ def commit_kb(kb, message):
     ok, _ = _git(kb, "commit", "-m", message)
     if not ok:
         return "knowledge base commit failed (left uncommitted)"
+    _pack_if_needed(kb)
     has_remote, _ = _git(kb, "remote", "get-url", "origin")
     if not has_remote:
         return "knowledge base committed locally (no remote)"
