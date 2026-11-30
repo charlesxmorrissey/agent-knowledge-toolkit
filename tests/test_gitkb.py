@@ -32,10 +32,7 @@ class GitkbTest(unittest.TestCase):
         self.assertFalse(gitkb.is_dirty(self.kb))
 
     def _write_blobs_in_dir_17(self, count):
-        # `git gc --auto` does not count the loose objects. It counts one
-        # directory, .git/objects/17, and packs when that holds more than
-        # gc.auto / 256 files. So the test makes files whose blob id starts
-        # with 17, and the result does not depend on chance.
+        # git gc --auto counts only .git/objects/17, so the blob ids start with 17.
         import hashlib
         made, n = 0, 0
         while made < count:
@@ -53,9 +50,7 @@ class GitkbTest(unittest.TestCase):
         return dict(ln.split(": ", 1) for ln in out.splitlines())
 
     def test_commit_packs_loose_objects_above_the_limit(self):
-        # issue #90: every operation commits and nothing packed the objects,
-        # so a knowledge base reached 87 MB of loose objects for 2.6 MB of
-        # stories. Three files in directory 17 is above 500 / 256.
+        # issue #90: three files in directory 17 is above 500 / 256.
         self._write_blobs_in_dir_17(3)
         self.assertIn("committed", gitkb.commit_kb(self.kb, "m"))
         stats = self._object_stats()
