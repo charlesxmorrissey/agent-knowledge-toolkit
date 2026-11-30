@@ -342,7 +342,9 @@ python3 -m unittest discover -s tests
 - The hit count in a graduated rule's comment follows the ledger. `learn reinforce` updates
   it, `akt doctor` reports a comment that is behind, and `akt reindex` repairs it.
 - Ledger upkeep: `learn merge` folds two entries that are the same lesson into one, and
-  `learn scores` keeps the `learn match` scores from real runs as data for a score cutoff.
+  `learn scores` keeps the `learn match` scores from real runs. The first 17 paired lessons
+  showed that no score cutoff separates a true match from a loose result, so `learn match`
+  prints five results for each lesson (#75).
 
 **Works with your existing workflow.** AKT deliberately ships no planner, PR tool,
 or review flow. Anything you already use — Superpowers, a Workflow script, your own
@@ -352,9 +354,7 @@ workflow toolkit" layer for this; the ecosystem filled it, so that layer is reti
 
 **Next:**
 
-1. **Ledger upkeep** — a score cutoff so `learn match` prints `no match` for a lesson with
-   none (#75). `learn scores` collects the data for that cutoff.
-2. **Distribution** (deferred) — a Claude Code plugin for public distribution (`akt install`
+1. **Distribution** (deferred) — a Claude Code plugin for public distribution (`akt install`
    covers single-user setup; the plugin is the answer for versioned, multi-user installs).
 
 Design specs and implementation plans live in [`docs/superpowers/`](docs/superpowers/).
