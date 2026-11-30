@@ -565,6 +565,19 @@ class CliTest(unittest.TestCase):
         if ledger.exists():
             self.assertNotIn("x", ledger.read_text())
 
+    def test_start_story_names_required_sections_on_stderr(self):
+        # issue #96: a finish-story body with its own headings failed and cost a
+        # full rewrite. The path stays alone on stdout so it still pipes.
+        self._run(["init", str(self.kb)])
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = main(["start-story", "webapp", "Auth", "--date", "2026-06-05"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.getvalue().strip(), "stories/webapp/2026-06-05-auth")
+        self.assertIn(
+            "finish-story needs these sections in the body: ## Problem, ## Decisions, ## Outcome",
+            err.getvalue())
+
     def test_start_story_invalid_date_exits_2_and_writes_nothing(self):
         # issue #60: a slash date nested the story three levels deep, out of
         # reach of reindex/latest/digest. Same guard learn add and digest use.

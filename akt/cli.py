@@ -314,6 +314,10 @@ def main(argv=None):
         # update-story resolve — an absolute path here got re-resolved against
         # knowledge_base_path and doubled (issue #39).
         print(rel_to_kb(kb, story_mod.start_story(kb, args.repo, args.title, d, keys=args.keys)))
+        # On stderr so the path stays alone on stdout. A body with other
+        # headings fails finish-story and costs a full rewrite (issue #96).
+        print("note: finish-story needs these sections in the body: {}".format(
+            ", ".join(story_mod.REQUIRED_SECTIONS)), file=sys.stderr)
         return 0
 
     if args.cmd == "end-session":
