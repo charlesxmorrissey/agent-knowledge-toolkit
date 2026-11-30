@@ -100,6 +100,17 @@ def commit_times(kb, subdir):
     return times
 
 
+# Git's default of 6,700 never packed a real knowledge base (issue #90).
+GC_AUTO = 500
+
+
+def _pack_if_needed(kb):
+    """Pack the loose objects at about GC_AUTO. The limit is passed on the
+    call because a commit's own maintenance ignores gc.auto on git 2.56."""
+    _git(kb, "-c", "gc.auto={}".format(GC_AUTO), "-c", "gc.autoDetach=false",
+         "gc", "--auto", "--quiet")
+
+
 def commit_kb(kb, message):
     """add -A, commit, and push (if an origin exists). Returns a status line."""
     kb = Path(kb)
@@ -111,6 +122,7 @@ def commit_kb(kb, message):
     ok, _ = _git(kb, "commit", "-m", message)
     if not ok:
         return "knowledge base commit failed (left uncommitted)"
+    _pack_if_needed(kb)
     has_remote, _ = _git(kb, "remote", "get-url", "origin")
     if not has_remote:
         return "knowledge base committed locally (no remote)"

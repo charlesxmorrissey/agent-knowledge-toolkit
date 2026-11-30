@@ -31,6 +31,39 @@ class GitkbTest(unittest.TestCase):
         self.assertIn("no remote", status)  # no origin configured
         self.assertFalse(gitkb.is_dirty(self.kb))
 
+    def _write_blobs_in_dir_17(self, count):
+        # git gc --auto counts only .git/objects/17, so the blob ids start with 17.
+        import hashlib
+        made, n = 0, 0
+        while made < count:
+            text = "note {}\n".format(n)
+            n += 1
+            data = text.encode()
+            oid = hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+            if oid.startswith("17"):
+                (self.kb / "note-{}.md".format(made)).write_text(text)
+                made += 1
+
+    def _object_stats(self):
+        out = subprocess.run(["git", "count-objects", "-v"], cwd=str(self.kb),
+                             capture_output=True, text=True, check=True).stdout
+        return dict(ln.split(": ", 1) for ln in out.splitlines())
+
+    def test_commit_packs_loose_objects_above_the_limit(self):
+        # issue #90: three files in directory 17 is above 500 / 256.
+        self._write_blobs_in_dir_17(3)
+        self.assertIn("committed", gitkb.commit_kb(self.kb, "m"))
+        stats = self._object_stats()
+        self.assertEqual(stats["count"], "0")
+        self.assertEqual(stats["packs"], "1")
+
+    def test_commit_leaves_loose_objects_below_the_limit(self):
+        self._write_blobs_in_dir_17(2)
+        self.assertIn("committed", gitkb.commit_kb(self.kb, "m"))
+        stats = self._object_stats()
+        self.assertEqual(stats["packs"], "0")
+        self.assertNotEqual(stats["count"], "0")
+
     def test_commit_when_clean_is_noop(self):
         self.assertIn("nothing to commit", gitkb.commit_kb(self.kb, "m"))
 
