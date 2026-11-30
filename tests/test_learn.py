@@ -11,6 +11,8 @@ from akt.learn import (
     add,
     reinforce,
     stale_rule_hits,
+    stale_repo_rule_hits,
+    sync_repo_rule_hits,
     sync_rule_hits,
     graduate,
     wont,
@@ -175,6 +177,35 @@ class LedgerOpsTest(unittest.TestCase):
         self.assertEqual(stale_rule_hits(self.kb), [])
         self.assertIn("akt: second | 2 hits", agents.read_text())
         self.assertIn("akt: first | 2 hits", agents.read_text())
+
+    def _repo_with_rule_files(self):
+        # issue #100
+        add(self.kb, "local", "Run the build first", "webapp/2026-07-01-a", "2026-07-01")
+        for day in ("02", "03", "04"):
+            reinforce(self.kb, "local", "webapp/2026-07-{}-b".format(day), "2026-07-" + day, 3)
+        graduate(self.kb, "local")
+        repo = Path(self.tmp.name) / "webapp"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / "CLAUDE.md").write_text(
+            "- Run the build first\n  <!-- akt: local | 3 hits | webapp/2026-07-01-a -->\n"
+            "- Other\n  <!-- akt: not-in-ledger | 3 hits -->\n")
+        (repo / ".claude" / "CLAUDE.md").write_text("- Same\n  <!-- akt: local | 4 hits -->\n")
+        return repo
+
+    def test_stale_repo_rule_hits_lists_and_sync_repairs_them(self):
+        repo = self._repo_with_rule_files()
+        self.assertEqual(stale_repo_rule_hits(self.kb, repo), [("CLAUDE.md", "local", 3, 4)])
+        self.assertEqual(sync_repo_rule_hits(self.kb, repo), [("CLAUDE.md", "local", 3, 4)])
+        self.assertEqual(stale_repo_rule_hits(self.kb, repo), [])
+        self.assertEqual(
+            (repo / "CLAUDE.md").read_text(),
+            "- Run the build first\n  <!-- akt: local | 4 hits | webapp/2026-07-01-a -->\n"
+            "- Other\n  <!-- akt: not-in-ledger | 3 hits -->\n")
+
+    def test_sync_repo_rule_hits_can_take_one_id(self):
+        repo = self._repo_with_rule_files()
+        self.assertEqual(sync_repo_rule_hits(self.kb, repo, only="other"), [])
+        self.assertEqual(len(sync_repo_rule_hits(self.kb, repo, only="local")), 1)
 
     def test_load_recall_removes_only_that_block(self):
         agents = self._two_core_rules()
