@@ -151,6 +151,19 @@ def _check_ledger(kb):
     return _ok("ledger: {} entries, every line parses".format(len(entries)))
 
 
+def _check_rule_hits(kb):
+    try:
+        stale = learn_mod.stale_rule_hits(kb)
+    except ValueError:
+        return _ok("rules: hit counts not compared, because the ledger does not parse")
+    if stale:
+        learn_id, shown, hits = stale[0]
+        return _fail("rules: {} core rule comment(s) with an old hit count, first: "
+                     "{} shows {}, ledger has {}".format(len(stale), learn_id, shown, hits),
+                     "akt reindex")
+    return _ok("rules: each core rule comment shows the hit count in the ledger")
+
+
 def _check_agents_size(kb):
     agents = Path(kb) / learn_mod.AGENTS_FILE
     size = agents.stat().st_size if agents.exists() else 0
@@ -172,7 +185,8 @@ def run(home=None, cfg_path=None, toolkit=None):
     if kb is not None:
         if gitkb.is_repo(kb):
             results += [_check_clean(kb), _check_pushed(kb), _check_loose(kb)]
-        results += [_check_index(kb), _check_ledger(kb), _check_agents_size(kb)]
+        results += [_check_index(kb), _check_ledger(kb), _check_rule_hits(kb),
+                    _check_agents_size(kb)]
     return results
 
 

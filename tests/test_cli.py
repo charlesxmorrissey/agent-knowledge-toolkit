@@ -262,6 +262,31 @@ class CliTest(unittest.TestCase):
         self.assertIn("<!-- akt: cm6-paste", out)
         self.assertIn("- Verify bundle bytes after paste", (self.kb / "AGENTS.md").read_text())
 
+    def test_reinforce_of_a_repo_local_rule_says_its_comment_is_now_stale(self):
+        # issue #92
+        self._run(["init", str(self.kb)])
+        self._story("webapp/2026-07-01-a", "webapp/2026-07-02-b", "webapp/2026-07-03-c")
+        self._run(["learn", "add", "local", "Run the build first", "--story", "webapp/2026-07-01-a"])
+        self._run(["learn", "reinforce", "local", "--story", "webapp/2026-07-02-b"])
+        self._run(["learn", "graduate", "local"])
+        rc, out = self._run(["learn", "reinforce", "local", "--story", "webapp/2026-07-03-c"])
+        self.assertEqual(rc, 0)
+        self.assertIn("hits: 3 | status: graduated-repo", out)
+        self.assertIn("(repo-local: the hit count is now 3", out)
+
+    def test_reindex_repairs_a_stale_core_rule_hit_count(self):
+        self._run(["init", str(self.kb)])
+        self._global_candidate("core-rule", "Read the deploy log first")
+        self._run(["learn", "graduate", "core-rule", "--core"])
+        agents = self.kb / "AGENTS.md"
+        agents.write_text(agents.read_text().replace("core-rule | 2 hits", "core-rule | 1 hits"))
+        rc, out = self._run(["reindex"])
+        self.assertEqual(rc, 0)
+        self.assertIn("1 rule hit count(s) updated", out)
+        self.assertIn("core-rule | 2 hits", agents.read_text())
+        _, out = self._run(["reindex"])
+        self.assertNotIn("rule hit count", out)
+
     def _global_candidate(self, lid, rule):
         self._story("webapp/2026-07-01-a", "shop/2026-07-02-b")
         self._run(["learn", "add", lid, rule, "--story", "webapp/2026-07-01-a"])
