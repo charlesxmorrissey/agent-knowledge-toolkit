@@ -164,6 +164,22 @@ def _check_rule_hits(kb):
     return _ok("rules: each core rule comment shows the hit count in the ledger")
 
 
+def _check_repo_rule_hits(kb, repo):
+    try:
+        stale = learn_mod.stale_repo_rule_hits(kb, repo)
+    except ValueError:
+        return _ok("rules: hit counts in {} not compared, because the ledger does not parse".format(
+            Path(repo).name))
+    if stale:
+        name, learn_id, shown, hits = stale[0]
+        return _fail("rules: {} rule comment(s) in {} with an old hit count, first: {} shows {} "
+                     "in {}, ledger has {}".format(len(stale), Path(repo).name, learn_id, shown,
+                                                   name, hits),
+                     "cd {} && akt reindex".format(repo))
+    return _ok("rules: each rule comment in {} shows the hit count in the ledger".format(
+        Path(repo).name))
+
+
 def _check_agents_size(kb):
     agents = Path(kb) / learn_mod.AGENTS_FILE
     size = agents.stat().st_size if agents.exists() else 0
@@ -171,7 +187,7 @@ def _check_agents_size(kb):
     return _ok("rules: AGENTS.md is {:.1f} KB, loaded in every session".format(size / 1024))
 
 
-def run(home=None, cfg_path=None, toolkit=None):
+def run(home=None, cfg_path=None, toolkit=None, repo=None):
     """Every check, in order, as (ok, text, fix) tuples. Changes nothing."""
     home = Path(home) if home else Path.home()
     cfg_path = Path(cfg_path) if cfg_path else config.config_path()
@@ -187,6 +203,9 @@ def run(home=None, cfg_path=None, toolkit=None):
             results += [_check_clean(kb), _check_pushed(kb), _check_loose(kb)]
         results += [_check_index(kb), _check_ledger(kb), _check_rule_hits(kb),
                     _check_agents_size(kb)]
+        repo = Path(repo) if repo else gitkb.repo_root(".")
+        if repo and repo.resolve() != kb.resolve():
+            results.append(_check_repo_rule_hits(kb, repo))
     return results
 
 

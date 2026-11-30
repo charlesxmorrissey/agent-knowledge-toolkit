@@ -250,13 +250,16 @@ def _set_rule_hits(kb_path, learn_id, hits):
     """Bring the hit count in a core rule's AGENTS.md comment in line. True
     when a comment with a count was found. Only the number changes, so a
     hand-trimmed provenance list stays as it is."""
-    agents = Path(kb_path) / AGENTS_FILE
-    if not agents.exists():
+    return _set_hits_in(Path(kb_path) / AGENTS_FILE, learn_id, hits)
+
+
+def _set_hits_in(path, learn_id, hits):
+    if not path.exists():
         return False
     text, count = _rule_hits_pattern(learn_id).subn(
-        r"\g<1>{}\g<3>".format(hits), agents.read_text(), count=1)
+        r"\g<1>{}\g<3>".format(hits), path.read_text())
     if count:
-        agents.write_text(text)
+        path.write_text(text)
     return bool(count)
 
 
@@ -280,6 +283,33 @@ def sync_rule_hits(kb_path):
     for learn_id, _, hits in stale:
         _set_rule_hits(kb_path, learn_id, hits)
     return [learn_id for learn_id, _, _ in stale]
+
+
+REPO_RULE_FILES = ("AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md")
+_ANY_RULE_HITS = re.compile(r"<!--\s*akt:\s*([a-z0-9-]+)\s*\|\s*(\d+) hits")
+
+
+def stale_repo_rule_hits(kb_path, repo_root, only=None):
+    """(file, id, count in the comment, ledger hits) for each rule comment in
+    the repo's rule files where the two differ (issue #100)."""
+    hits = {e["id"]: e["hits"] for e in read_learnings(kb_path)}
+    stale = []
+    for name in REPO_RULE_FILES:
+        path = Path(repo_root) / name
+        if not path.is_file():
+            continue
+        for learn_id, shown in _ANY_RULE_HITS.findall(path.read_text()):
+            if learn_id in hits and only in (None, learn_id) and int(shown) != hits[learn_id]:
+                stale.append((name, learn_id, int(shown), hits[learn_id]))
+    return stale
+
+
+def sync_repo_rule_hits(kb_path, repo_root, only=None):
+    """Repair what `stale_repo_rule_hits` lists, and return that list."""
+    stale = stale_repo_rule_hits(kb_path, repo_root, only)
+    for name, learn_id, _, hits in stale:
+        _set_hits_in(Path(repo_root) / name, learn_id, hits)
+    return stale
 
 
 def merge(kb_path, keep_id, drop_id, threshold, rule=None):

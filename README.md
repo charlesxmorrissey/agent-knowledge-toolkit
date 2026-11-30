@@ -184,14 +184,14 @@ already links the main story keeps its `stale` flag, and `--pointer` prints
 | `latest <repo>`                                         | Print the most recently active story path (+ summary) for a repo — an `update-story` append counts as activity — resume without inventing a query. Ranked by the last knowledge base commit for each story, so a fresh clone gives the same answer; a story with uncommitted changes ranks by its file time                |
 | `drift <story_path> --repos a,b [--pointer] [--date YYYY-MM-DD]` | Per sibling repo (resolved beside the main checkout of the current repo): its latest story with last-update line, its git head, and a flag against the main story's last KB commit — `newer` (read it at resume) and/or `stale` (its story predates the main one). `--pointer` appends a templated pointer update to each stale sibling story and commits the KB. It prints one line per stale sibling: `pointer appended: <path>`, or `pointer skipped: <path> (newest update already points here)` when the sibling already links the main story |
 | `digest [--since YYYY-MM-DD]`                            | Print every story (all repos) created or updated since a date (default: today), newest first, with the first line of each qualifying update — a daily status from the KB |
-| `reindex`                                               | Rebuild `INDEX.md` from all `story.md` files, and repair each story's frontmatter for YAML readers: the `tags` line from its `keys`, and quotes around a `summary` that needs them (a story that is already right is not touched). It also sets each core rule comment in `AGENTS.md` to the hit count in the ledger |
+| `reindex`                                               | Rebuild `INDEX.md` from all `story.md` files, and repair each story's frontmatter for YAML readers: the `tags` line from its `keys`, and quotes around a `summary` that needs them (a story that is already right is not touched). It also sets each rule comment to the hit count in the ledger: the core rules in the knowledge base `AGENTS.md`, and the rule files of the repo that you run it in (that edit is not committed) |
 
 #### `akt learn` — evidence ledger
 
 | Subcommand                                       | What it does                                     |
 | ------------------------------------------------ | ------------------------------------------------ |
 | `add <id> "<rule>" --story <repo>/<date>-<slug> [--lesson "<lesson>"]` | New candidate at hits 1. `--lesson` is the text that you gave to `match`, so `scores` knows which lesson had no match |
-| `reinforce <id> --story <repo>/<date>-<slug>`    | Bump hits; prints `PROPOSE:` at threshold. For a core rule it also updates the hit count in the `AGENTS.md` comment |
+| `reinforce <id> --story <repo>/<date>-<slug>`    | Bump hits; prints `PROPOSE:` at threshold. It also updates the hit count in the rule's comment: in the knowledge base `AGENTS.md` for a core rule, and in the current repo's `AGENTS.md` or `CLAUDE.md` for a repo-local rule |
 | `graduate <id> [--core]`                         | Promote. A global rule stays in the ledger and `akt recall` prints it when a task matches; `--core` writes it to KB `AGENTS.md` so it loads in every session |
 | `load <id> core\|recall`                          | Move a graduated global rule between KB `AGENTS.md` (every session) and the ledger (printed by recall on a match) |
 | `merge <keep-id> <drop-id> [--rule "<text>"]`    | Fold one entry into another when the two are the same lesson. The kept entry gets the stories of the two entries, and the dropped entry leaves the ledger. A story that the two entries share counts as one hit. Prints `PROPOSE:` at threshold. A graduated rule cannot be the dropped entry. If the kept entry is a core rule, the hit count in KB `AGENTS.md` changes too |
@@ -339,6 +339,8 @@ python3 -m unittest discover -s tests
 - Each command that commits the knowledge base also packs its git objects when about 500
   of them are loose. Each commit stores a new copy of the ledger, and git's own limit of
   6,700 objects let a knowledge base reach 87 MB of objects for 2.6 MB of stories.
+- The hit count in a graduated rule's comment follows the ledger. `learn reinforce` updates
+  it, `akt doctor` reports a comment that is behind, and `akt reindex` repairs it.
 - Ledger upkeep: `learn merge` folds two entries that are the same lesson into one, and
   `learn scores` keeps the `learn match` scores from real runs as data for a score cutoff.
 

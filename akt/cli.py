@@ -288,6 +288,14 @@ def _require_iso_date(value):
     return value
 
 
+def _current_repo(kb):
+    """The repo the command runs in, or None outside one and in the knowledge base."""
+    root = gitkb.repo_root(".")
+    if root is None or Path(root).resolve() == Path(kb).resolve():
+        return None
+    return Path(root)
+
+
 def main(argv=None):
     argv = argv if argv is not None else sys.argv[1:]
     args = build_parser().parse_args(argv)
@@ -441,12 +449,17 @@ def main(argv=None):
         kb = _require_kb()
         lines, written = index_mod.reindex(kb, with_written=True)
         report = "{} stories indexed, {} frontmatter repaired".format(len(lines), len(written))
+        root = _current_repo(kb)
         try:
             synced = learn_mod.sync_rule_hits(kb)
+            local = learn_mod.sync_repo_rule_hits(kb, root) if root else []
         except ValueError:  # the ledger does not parse
-            synced = []
+            synced, local = [], []
         if synced:
             report += ", {} rule hit count(s) updated".format(len(synced))
+        if local:
+            report += ", {} rule hit count(s) updated in {} (not committed)".format(
+                len(local), root.name)
         print(report)
         return 0
 
@@ -479,8 +492,14 @@ def main(argv=None):
                     kb, args.id, _normalize_learn_story(args.story, kb), today, threshold)
                 print(learn_mod.build_learning_line(entry))
                 if entry["status"] == "graduated-repo":
-                    print("(repo-local: the hit count is now {}, and the comment in that "
-                          "repo's AGENTS.md/CLAUDE.md still shows the old one)".format(entry["hits"]))
+                    root = _current_repo(kb)
+                    done = learn_mod.sync_repo_rule_hits(kb, root, only=args.id) if root else []
+                    if done:
+                        print("(repo-local: the hit count in {} is now {}, not committed)".format(
+                            done[0][0], entry["hits"]))
+                    else:
+                        print("(repo-local: the hit count is now {}, and the comment in that "
+                              "repo's AGENTS.md/CLAUDE.md still shows the old one)".format(entry["hits"]))
                 if proposal:
                     print(proposal)
                 matchlog.log_action("reinforce", args.id)

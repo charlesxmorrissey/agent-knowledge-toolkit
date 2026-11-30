@@ -189,6 +189,23 @@ class DoctorTest(unittest.TestCase):
         agents.write_text(agents.read_text().replace("4 hits", "16 hits"))
         self.assertTrue(doctor._check_rule_hits(self.kb)[0])
 
+    def test_a_repo_rule_comment_with_an_old_hit_count_fails(self):
+        # issue #100
+        self._setup()
+        (self.kb / "LEARNINGS.md").write_text(
+            "# Learnings\n\n- [local] Run the build | hits: 5 | status: graduated-repo"
+            " | last: 2026-07-02 | stories: webapp/2026-07-01-a\n")
+        repo = Path(self.tmp.name) / "webapp"
+        repo.mkdir()
+        (repo / "CLAUDE.md").write_text("- Run the build\n  <!-- akt: local | 3 hits -->\n")
+        ok, text, fix = doctor._check_repo_rule_hits(self.kb, repo)
+        self.assertFalse(ok)
+        self.assertIn("1 rule comment(s) in webapp with an old hit count, "
+                      "first: local shows 3 in CLAUDE.md, ledger has 5", text)
+        self.assertEqual(fix, "cd {} && akt reindex".format(repo))
+        (repo / "CLAUDE.md").write_text("- Run the build\n  <!-- akt: local | 5 hits -->\n")
+        self.assertTrue(doctor._check_repo_rule_hits(self.kb, repo)[0])
+
     def test_cli_prints_a_line_per_check_and_exits_1_on_a_failure(self):
         canned = [(True, "config: fine", None), (False, "index: 1 missing", "akt reindex")]
         with mock.patch.object(doctor, "run", return_value=canned):

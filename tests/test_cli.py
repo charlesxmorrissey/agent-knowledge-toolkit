@@ -287,6 +287,26 @@ class CliTest(unittest.TestCase):
         _, out = self._run(["reindex"])
         self.assertNotIn("rule hit count", out)
 
+    def test_reinforce_of_a_repo_local_rule_updates_the_comment_in_the_current_repo(self):
+        # issue #100
+        from unittest import mock
+        self._run(["init", str(self.kb)])
+        self._story("webapp/2026-07-01-a", "webapp/2026-07-02-b", "webapp/2026-07-03-c")
+        self._run(["learn", "add", "local", "Run the build first", "--story", "webapp/2026-07-01-a"])
+        self._run(["learn", "reinforce", "local", "--story", "webapp/2026-07-02-b"])
+        self._run(["learn", "graduate", "local"])
+        repo = Path(self.tmp.name) / "webapp"
+        repo.mkdir()
+        (repo / "CLAUDE.md").write_text("- Run the build first\n  <!-- akt: local | 2 hits -->\n")
+        with mock.patch("akt.cli.gitkb.repo_root", return_value=repo):
+            rc, out = self._run(["learn", "reinforce", "local", "--story", "webapp/2026-07-03-c"])
+            self.assertIn("(repo-local: the hit count in CLAUDE.md is now 3, not committed)", out)
+            self.assertIn("local | 3 hits", (repo / "CLAUDE.md").read_text())
+            (repo / "CLAUDE.md").write_text("- Run the build first\n  <!-- akt: local | 1 hits -->\n")
+            _, out = self._run(["reindex"])
+            self.assertIn("1 rule hit count(s) updated in webapp (not committed)", out)
+            self.assertIn("local | 3 hits", (repo / "CLAUDE.md").read_text())
+
     def _global_candidate(self, lid, rule):
         self._story("webapp/2026-07-01-a", "shop/2026-07-02-b")
         self._run(["learn", "add", lid, rule, "--story", "webapp/2026-07-01-a"])
