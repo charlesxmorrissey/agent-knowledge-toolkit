@@ -14,4 +14,6 @@ allowed-tools: Bash
    It prints the created story directory (relative to the knowledge base, the same
    form `recall` prints and `finish-story`/`update-story` accept) and seeds `story.md` (handoffs are
    written later via `akt end-session`, which creates `sessions/` on first use).
+   A note on stderr names the sections that the `finish-story` body must have:
+   `## Problem`, `## Decisions` and `## Outcome`.
 3. Keep brief notes as you work; capture them at session end with `/wrap`.

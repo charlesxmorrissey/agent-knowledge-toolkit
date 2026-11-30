@@ -15,6 +15,10 @@ End-of-session routine. Do these in order:
      own) → `akt start-story <repo> "<short title>"` then
      `akt finish-story <story_path> --stdin --summary "..." --keys a,b,c`
      (the body on stdin, the summary and keys on the flags — one call).
+     The body must have the headings `## Problem`, `## Decisions` and
+     `## Outcome`, spelled like that. If one is missing, `finish-story`
+     writes nothing and the body needs a rewrite. Put other headings below
+     those three.
      Link related stories under `## Links` as relative markdown links,
      `[<repo>/<date>-<slug>](../../<repo>/<date>-<slug>/story.md)`.
    - Mid-story with nothing distillable yet → leave a handoff instead:

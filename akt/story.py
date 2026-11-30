@@ -28,7 +28,7 @@ Next:
 Watch out:
 """
 
-_REQUIRED_SECTIONS = ["## Problem", "## Decisions", "## Outcome"]
+REQUIRED_SECTIONS = ["## Problem", "## Decisions", "## Outcome"]
 # keys is deliberately NOT required: it is a recall aid, and recall already
 # tokenizes the slug, so an absent keys line costs little — while requiring
 # it left stories half-written whenever a caller omitted it (issue #43).
@@ -39,7 +39,7 @@ def _validate(text, meta):
     # Report every problem in one pass so a body that's wrong in both ways
     # costs one round trip, not two (issue #33).
     problems = []
-    sections = [s for s in _REQUIRED_SECTIONS if s not in text]
+    sections = [s for s in REQUIRED_SECTIONS if s not in text]
     if sections:
         problems.append("missing sections: {}".format(sections))
     keys = [k for k in _REQUIRED_META if not meta.get(k, "").strip()]
@@ -164,7 +164,7 @@ def finish_story(kb_path, story_path, body=None, keys=None, summary=None):
     except ValueError as err:
         if body is None:
             raise
-        if all(s in text for s in _REQUIRED_SECTIONS):
+        if all(s in text for s in REQUIRED_SECTIONS):
             # Body is structurally complete and only the frontmatter is short
             # (typically the fresh skeleton's blank summary/keys): keep it rather
             # than discard the distilled text (issue #39). Not indexed yet.
