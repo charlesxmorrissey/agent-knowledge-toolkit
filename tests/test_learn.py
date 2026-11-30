@@ -10,6 +10,8 @@ from akt.learn import (
     scope,
     add,
     reinforce,
+    stale_rule_hits,
+    sync_rule_hits,
     graduate,
     wont,
     prune_report,
@@ -153,6 +155,26 @@ class LedgerOpsTest(unittest.TestCase):
             reinforce(self.kb, lid, "shop/2026-07-02-b", "2026-07-02", 3)
             graduate(self.kb, lid, core=True)
         return self.kb / "AGENTS.md"
+
+    def test_reinforce_of_a_core_rule_updates_its_agents_comment(self):
+        # issue #92
+        agents = self._two_core_rules()
+        before = agents.read_text()
+        self.assertIn("<!-- akt: first | 2 hits |", before)
+        e, _ = reinforce(self.kb, "first", "api/2026-07-03-c", "2026-07-03", 3)
+        self.assertEqual(e["hits"], 3)
+        self.assertEqual(agents.read_text(),
+                         before.replace("akt: first | 2 hits", "akt: first | 3 hits"))
+
+    def test_stale_rule_hits_lists_and_sync_repairs_them(self):
+        agents = self._two_core_rules()
+        self.assertEqual(stale_rule_hits(self.kb), [])
+        agents.write_text(agents.read_text().replace("akt: second | 2 hits", "akt: second | 1 hits"))
+        self.assertEqual(stale_rule_hits(self.kb), [("second", 1, 2)])
+        self.assertEqual(sync_rule_hits(self.kb), ["second"])
+        self.assertEqual(stale_rule_hits(self.kb), [])
+        self.assertIn("akt: second | 2 hits", agents.read_text())
+        self.assertIn("akt: first | 2 hits", agents.read_text())
 
     def test_load_recall_removes_only_that_block(self):
         agents = self._two_core_rules()

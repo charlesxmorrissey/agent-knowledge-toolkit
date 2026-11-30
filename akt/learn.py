@@ -156,6 +156,9 @@ def reinforce(kb_path, learn_id, story, today, threshold):
     if story not in entry["stories"]:
         entry["stories"].append(story)
     write_learnings(kb_path, entries)
+    if entry["status"] == "graduated-global":
+        # issue #92
+        _set_rule_hits(kb_path, learn_id, entry["hits"])
     proposal = _proposal(entry) \
         if entry["status"] == "candidate" and entry["hits"] >= threshold else None
     return entry, proposal
@@ -239,6 +242,10 @@ def set_load(kb_path, learn_id, where):
     return entry, found
 
 
+def _rule_hits_pattern(learn_id):
+    return re.compile(r"(<!--\s*akt:\s*{}\s*\|\s*)(\d+)( hits)".format(re.escape(learn_id)))
+
+
 def _set_rule_hits(kb_path, learn_id, hits):
     """Bring the hit count in a core rule's AGENTS.md comment in line. True
     when a comment with a count was found. Only the number changes, so a
@@ -246,11 +253,33 @@ def _set_rule_hits(kb_path, learn_id, hits):
     agents = Path(kb_path) / AGENTS_FILE
     if not agents.exists():
         return False
-    pattern = re.compile(r"(<!--\s*akt:\s*{}\s*\|\s*)\d+( hits)".format(re.escape(learn_id)))
-    text, count = pattern.subn(r"\g<1>{}\g<2>".format(hits), agents.read_text(), count=1)
+    text, count = _rule_hits_pattern(learn_id).subn(
+        r"\g<1>{}\g<3>".format(hits), agents.read_text(), count=1)
     if count:
         agents.write_text(text)
     return bool(count)
+
+
+def stale_rule_hits(kb_path):
+    """(id, count in the comment, ledger hits) for each core rule where the two differ."""
+    agents = Path(kb_path) / AGENTS_FILE
+    text = agents.read_text() if agents.exists() else ""
+    stale = []
+    for entry in read_learnings(kb_path):
+        if entry["status"] != "graduated-global":
+            continue
+        found = _rule_hits_pattern(entry["id"]).search(text)
+        if found and int(found.group(2)) != entry["hits"]:
+            stale.append((entry["id"], int(found.group(2)), entry["hits"]))
+    return stale
+
+
+def sync_rule_hits(kb_path):
+    """Repair every comment that `stale_rule_hits` lists. Returns the ids."""
+    stale = stale_rule_hits(kb_path)
+    for learn_id, _, hits in stale:
+        _set_rule_hits(kb_path, learn_id, hits)
+    return [learn_id for learn_id, _, _ in stale]
 
 
 def merge(kb_path, keep_id, drop_id, threshold, rule=None):

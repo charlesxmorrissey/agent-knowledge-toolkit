@@ -174,6 +174,21 @@ class DoctorTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("malformed ledger line", text)
 
+    def test_a_core_rule_comment_with_an_old_hit_count_fails(self):
+        # issue #92
+        self._setup()
+        (self.kb / "LEARNINGS.md").write_text(
+            "# Learnings\n\n- [core-rule] Read the log | hits: 16 | status: graduated-global"
+            " | last: 2026-07-02 | stories: webapp/2026-07-01-a, shop/2026-07-02-b\n")
+        agents = self.kb / "AGENTS.md"
+        agents.write_text("# Global Rules\n\n- Read the log\n  <!-- akt: core-rule | 4 hits -->\n")
+        ok, text, fix = doctor._check_rule_hits(self.kb)
+        self.assertFalse(ok)
+        self.assertIn("1 core rule comment(s) with an old hit count, first: core-rule shows 4, ledger has 16", text)
+        self.assertEqual(fix, "akt reindex")
+        agents.write_text(agents.read_text().replace("4 hits", "16 hits"))
+        self.assertTrue(doctor._check_rule_hits(self.kb)[0])
+
     def test_cli_prints_a_line_per_check_and_exits_1_on_a_failure(self):
         canned = [(True, "config: fine", None), (False, "index: 1 missing", "akt reindex")]
         with mock.patch.object(doctor, "run", return_value=canned):

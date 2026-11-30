@@ -438,8 +438,16 @@ def main(argv=None):
         return 0
 
     if args.cmd == "reindex":
-        lines, written = index_mod.reindex(_require_kb(), with_written=True)
-        print("{} stories indexed, {} frontmatter repaired".format(len(lines), len(written)))
+        kb = _require_kb()
+        lines, written = index_mod.reindex(kb, with_written=True)
+        report = "{} stories indexed, {} frontmatter repaired".format(len(lines), len(written))
+        try:
+            synced = learn_mod.sync_rule_hits(kb)
+        except ValueError:  # the ledger does not parse
+            synced = []
+        if synced:
+            report += ", {} rule hit count(s) updated".format(len(synced))
+        print(report)
         return 0
 
     if args.cmd == "learn":
@@ -470,6 +478,9 @@ def main(argv=None):
                 entry, proposal = learn_mod.reinforce(
                     kb, args.id, _normalize_learn_story(args.story, kb), today, threshold)
                 print(learn_mod.build_learning_line(entry))
+                if entry["status"] == "graduated-repo":
+                    print("(repo-local: the hit count is now {}, and the comment in that "
+                          "repo's AGENTS.md/CLAUDE.md still shows the old one)".format(entry["hits"]))
                 if proposal:
                     print(proposal)
                 matchlog.log_action("reinforce", args.id)
