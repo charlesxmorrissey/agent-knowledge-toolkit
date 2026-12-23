@@ -191,7 +191,7 @@ already links the main story keeps its `stale` flag, and `--pointer` prints
 | Subcommand                                       | What it does                                     |
 | ------------------------------------------------ | ------------------------------------------------ |
 | `add <id> "<rule>" --story <repo>/<date>-<slug> [--lesson "<lesson>"]` | New candidate at hits 1. `--lesson` is the text that you gave to `match`, so `scores` knows which lesson had no match |
-| `reinforce <id> --story <repo>/<date>-<slug>`    | Bump hits; prints `PROPOSE:` at threshold. It also updates the hit count in the rule's comment: in the knowledge base `AGENTS.md` for a core rule, and in the current repo's `AGENTS.md` or `CLAUDE.md` for a repo-local rule |
+| `reinforce <id> --story <repo>/<date>-<slug> [--lesson "<lesson>"]` | Bump hits; prints `PROPOSE:` at threshold. `--lesson` is the text that you gave to `match`. Use it when `match` did not list the entry under that lesson. It also updates the hit count in the rule's comment: in the knowledge base `AGENTS.md` for a core rule, and in the current repo's `AGENTS.md` or `CLAUDE.md` for a repo-local rule |
 | `graduate <id> [--core]`                         | Promote. A global rule stays in the ledger and `akt recall` prints it when a task matches; `--core` writes it to KB `AGENTS.md` so it loads in every session |
 | `load <id> core\|recall`                          | Move a graduated global rule between KB `AGENTS.md` (every session) and the ledger (printed by recall on a match) |
 | `merge <keep-id> <drop-id> [--rule "<text>"]`    | Fold one entry into another when the two are the same lesson. The kept entry gets the stories of the two entries, and the dropped entry leaves the ledger. A story that the two entries share counts as one hit. Prints `PROPOSE:` at threshold. A graduated rule cannot be the dropped entry. If the kept entry is a core rule, the hit count in KB `AGENTS.md` changes too |
@@ -201,16 +201,21 @@ already links the main story keeps its `stale` flag, and `--pointer` prints
 | `show <id>`                                      | Print one entry's full ledger line               |
 | `prune`                                          | Print-only staleness report                      |
 | `scores`                                         | Print the match scores from past runs: the score of each true match, and the top score of each lesson that had none |
+| `pending`                                        | Print each lesson from the last `match` run that has no `reinforce`, no `add` and no `skip`, with its top three results. It prints nothing and exits 0 when each lesson has an action. If a lesson is left, it exits 1 |
+| `skip "<lesson>"... [--why "<reason>"]`          | Record a lesson that you drop on purpose, so `pending` does not print it and `scores` counts it as skipped |
 
-`match`, `reinforce` and `add` each append one line to `akt-match-log.jsonl`. The file
+`match`, `reinforce`, `add` and `skip` each append one line to `akt-match-log.jsonl`. The file
 is in the same directory as the configuration file, outside the knowledge base, so
 `match` does not change the knowledge base. A match with `--status` is not recorded.
 `scores` reads the log. If you reinforce an id after a match printed it, that match is a
 true match. If two lessons in one run list the same id, the match belongs to the lesson
 with the higher score for that id. If you add a new entry with `--lesson`, the lesson
 that you name had no match, and its top score is a loose result. An add without
-`--lesson` counts only if each lesson that is left has such an add. You can delete the
-log at any time.
+`--lesson` counts only if each lesson that is left has such an add. A reinforce with
+`--lesson` gives the match to the lesson that you name. If `match` did not list that
+entry, `scores` counts the lesson as matched outside the results. A lesson with no
+action is unresolved, and `pending` prints the unresolved lessons of the last run. You
+can delete the log at any time.
 
 `--story` accepts the bare `<repo>/<date>-<slug>`, the `stories/`-prefixed form that
 `recall` prints, and the `<kb-dirname>/stories/` form session notes carry. It must
@@ -345,6 +350,10 @@ python3 -m unittest discover -s tests
   `learn scores` keeps the `learn match` scores from real runs. The first 17 paired lessons
   showed that no score cutoff separates a true match from a loose result, so `learn match`
   prints five results for each lesson (#75).
+- `learn pending` prints the lessons that the learnings pass matched and then left with
+  no action, and `/wrap` runs it after the pass. `learn skip` records a lesson that is
+  dropped on purpose, and `learn reinforce --lesson` names the lesson for an entry that
+  `match` did not list. In 11 days, 7 lessons went to `match` and got no action (#103).
 
 **Works with your existing workflow.** AKT deliberately ships no planner, PR tool,
 or review flow. Anything you already use — Superpowers, a Workflow script, your own

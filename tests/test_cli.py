@@ -538,9 +538,40 @@ class CliTest(unittest.TestCase):
             "  2.0  [quote-yaml]  yaml colon broke the parser",
             "no match (the lesson was added as a new entry): 1",
             "  0.0  [-]  zzz",
-            "unresolved (not reinforced, and no add names the lesson): 1",
+            "unresolved (no reinforce, add or skip names the lesson): 1",
             "lowest true match: 2.0 | highest loose result: 0.0",
         ])
+
+    def test_learn_pending_lists_dropped_lessons_until_each_has_an_action(self):
+        self._run(["init", str(self.kb)])
+        self._story("webapp/2026-07-01-a")
+        self._run(["learn", "add", "quote-yaml", "Quote a YAML value that holds a colon",
+                   "--story", "webapp/2026-07-01-a"])
+        self._run(["learn", "add", "sort-keys", "Use portable sort keys in a script",
+                   "--story", "webapp/2026-07-01-a"])
+        self.assertEqual(self._run(["learn", "pending"]), (0, ""))
+        self._run(["learn", "match", "yaml colon broke the parser", "a dropped lesson",
+                   "keys that sort the same on each machine"])
+        self._run(["learn", "reinforce", "quote-yaml", "--story", "webapp/2026-07-01-a"])
+        rc, out = self._run(["learn", "pending"])
+        self.assertEqual(rc, 1)
+        self.assertEqual([l for l in out.splitlines() if l.startswith("pending: ")], [
+            "pending: a dropped lesson", "pending: keys that sort the same on each machine"])
+        rc, out = self._run(["learn", "skip", "a dropped lesson", "--why", "one-off"])
+        self.assertEqual((rc, out.strip()), (0, "skipped: a dropped lesson"))
+        err = self._run_stderr(["learn", "reinforce", "quote-yaml", "--story", "webapp/2026-07-01-a",
+                                "--lesson", "keys that sort the same on each machine"])
+        self.assertNotIn("note:", err)
+        self.assertEqual(self._run(["learn", "pending"]), (0, ""))
+        rc, out = self._run(["learn", "scores"])
+        self.assertIn("skipped (learn skip): 1", out.splitlines())
+        self.assertNotIn("unresolved", out)
+
+    def test_learn_skip_of_a_lesson_that_was_not_matched_prints_a_note(self):
+        self._run(["init", str(self.kb)])
+        self._run(["learn", "match", "zzz"])
+        err = self._run_stderr(["learn", "skip", "reworded"])
+        self.assertIn("note: --lesson is not a lesson from the last", err)
 
     def test_learn_add_lesson_that_was_not_matched_prints_a_note_and_still_adds(self):
         self._run(["init", str(self.kb)])

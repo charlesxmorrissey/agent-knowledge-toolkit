@@ -208,7 +208,7 @@ def build_parser():
     sub.add_parser(
         "repo", help="print the current repo name: the <repo> that latest and start-story take")
 
-    plearn = sub.add_parser("learn", help="evidence ledger: add/reinforce/match/merge/graduate/load/wont/list/show/prune/scores")
+    plearn = sub.add_parser("learn", help="evidence ledger: add/reinforce/match/pending/skip/merge/graduate/load/wont/list/show/prune/scores")
     lsub = plearn.add_subparsers(dest="learn_cmd", required=True)
 
     la = lsub.add_parser("add", help="new candidate at hits 1")
@@ -227,6 +227,9 @@ def build_parser():
     lr = lsub.add_parser("reinforce", help="bump hits; prints PROPOSE: at threshold")
     lr.add_argument("id")
     lr.add_argument("--story", required=True)
+    lr.add_argument("--lesson", default=None,
+                    help="the lesson text as it was passed to `learn match`, for an entry "
+                         "that match did not list under that lesson")
     lr.add_argument("--date", default=None)
 
     lg = lsub.add_parser(
@@ -272,6 +275,13 @@ def build_parser():
     lsub.add_parser(
         "scores", help="match scores from past runs: true matches against lessons with none")
 
+    lsub.add_parser(
+        "pending", help="lessons from the last `learn match` run with no reinforce, add or skip")
+
+    lskip = lsub.add_parser("skip", help="record a matched lesson that is dropped on purpose")
+    lskip.add_argument("lesson", nargs="+", help="one lesson per argument, as passed to `learn match`")
+    lskip.add_argument("--why", default=None, help="the reason, kept in the log")
+
     return p
 
 
@@ -286,6 +296,13 @@ def _require_iso_date(value):
         sys.stderr.write("error: --date must be YYYY-MM-DD\n")
         sys.exit(2)
     return value
+
+
+def _note_unmatched_lesson(lesson):
+    if lesson and not matchlog.lesson_in_last_pass(lesson):
+        sys.stderr.write(
+            "note: --lesson is not a lesson from the last `akt learn match` run, so "
+            "`akt learn scores` cannot pair it; pass the text as it was given to match\n")
 
 
 def _current_repo(kb):
@@ -480,10 +497,7 @@ def main(argv=None):
                 entry = learn_mod.add(kb, learn_id, rule,
                                       _normalize_learn_story(args.story, kb), today)
                 print(learn_mod.build_learning_line(entry))
-                if args.lesson and not matchlog.lesson_in_last_pass(args.lesson):
-                    sys.stderr.write(
-                        "note: --lesson is not a lesson from the last `akt learn match` run, so "
-                        "`akt learn scores` cannot pair it; pass the text as it was given to match\n")
+                _note_unmatched_lesson(args.lesson)
                 matchlog.log_action("add", learn_id, args.lesson)
                 sys.stderr.write(gitkb.commit_kb(kb, "learn: add {}".format(learn_id)) + "\n")
             elif args.learn_cmd == "reinforce":
@@ -502,7 +516,8 @@ def main(argv=None):
                               "repo's AGENTS.md/CLAUDE.md still shows the old one)".format(entry["hits"]))
                 if proposal:
                     print(proposal)
-                matchlog.log_action("reinforce", args.id)
+                _note_unmatched_lesson(args.lesson)
+                matchlog.log_action("reinforce", args.id, args.lesson)
                 sys.stderr.write(gitkb.commit_kb(kb, "learn: reinforce {}".format(args.id)) + "\n")
             elif args.learn_cmd == "graduate":
                 entry, block = learn_mod.graduate(kb, args.id, core=args.core)
@@ -568,6 +583,16 @@ def main(argv=None):
             elif args.learn_cmd == "scores":
                 for line in matchlog.report(matchlog.read_log()):
                     print(line)
+            elif args.learn_cmd == "pending":
+                lines = matchlog.pending(matchlog.read_log())
+                for line in lines:
+                    print(line)
+                return 1 if lines else 0
+            elif args.learn_cmd == "skip":
+                for lesson in args.lesson:
+                    _note_unmatched_lesson(lesson)
+                    matchlog.log_skip(lesson, args.why)
+                    print("skipped: {}".format(lesson))
             elif args.learn_cmd == "prune":
                 cutoff = int(config.get("prune_days") or 90)
                 stale_c, stale_g = learn_mod.prune_report(kb, today, cutoff)
