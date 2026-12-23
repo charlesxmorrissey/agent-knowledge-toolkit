@@ -46,6 +46,12 @@ End-of-session routine. Do these in order:
    prints the rule when a task matches. A REPO-LOCAL
    graduation also appends the printed rule block to this repo's
    AGENTS.md/CLAUDE.md, committed with the work.
+   Then run `akt learn pending`. It prints each lesson from the pass that
+   has no action yet. Give each one an action before the next step:
+   `reinforce` (add `--lesson "<lesson>"` if `match` did not list the entry
+   under that lesson), `add --lesson "<lesson>"`, or
+   `akt learn skip "<lesson>" --why "<reason>"` for a lesson that you drop on
+   purpose. The pass is complete when `akt learn pending` prints nothing.
 3. **Repo extras**: if this repo's CLAUDE.md or AGENTS.md has a
    `## Wrap extras` section, execute those steps now (timesheets, trackers,
    repo commit/push policy — anything project-specific).

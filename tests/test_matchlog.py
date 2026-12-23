@@ -106,7 +106,7 @@ class MatchLogTest(unittest.TestCase):
         records = [_match("one", ("a", 1.0)), _match("two", ("b", 2.0)),
                    {"op": "add", "id": "n"}]
         self.assertEqual(matchlog.report(records)[-1],
-                         "unresolved (not reinforced, and no add names the lesson): 2")
+                         "unresolved (no reinforce, add or skip names the lesson): 2")
 
     def test_a_reinforced_id_credits_only_the_lesson_where_it_scored_highest(self):
         records = [_match("the real one", ("a", 4.0), ("b", 1.0)),
@@ -141,6 +141,42 @@ class MatchLogTest(unittest.TestCase):
             "  2.2  [c]  second",
             "lowest true match: 4.1 | highest loose result: 2.2",
         ])
+
+    def test_a_skip_takes_the_lesson_out_of_unresolved(self):
+        records = [_match("one", ("a", 1.0)), _match("two", ("b", 2.0)),
+                   {"op": "add", "id": "n", "lesson": "one"},
+                   {"op": "skip", "lesson": " TWO "}]
+        self.assertEqual(matchlog.outcomes(records), ([], [(1.0, "a", "one")], 0))
+        self.assertEqual(matchlog.report(records)[-1], "skipped (learn skip): 1")
+
+    def test_a_reinforce_that_names_its_lesson_pairs_an_id_outside_the_results(self):
+        records = [_match("one", ("a", 1.0)), _match("two", ("b", 2.0)),
+                   {"op": "reinforce", "id": "elsewhere", "lesson": "one"},
+                   {"op": "reinforce", "id": "b"}]
+        self.assertEqual(matchlog.outcomes(records), ([(2.0, "b", "two")], [], 0))
+        self.assertIn("matched outside the results (reinforce --lesson named an entry "
+                      "that match did not list): 1", matchlog.report(records))
+
+    def test_a_named_reinforce_credits_its_lesson_and_not_the_higher_score(self):
+        records = [_match("one", ("a", 4.0)), _match("two", ("a", 1.0)),
+                   {"op": "reinforce", "id": "a", "lesson": "two"}]
+        true, loose, unresolved = matchlog.outcomes(records)
+        self.assertEqual((true, unresolved), ([(1.0, "a", "two")], 1))
+
+    def test_pending_lists_the_last_pass_lessons_with_no_action(self):
+        records = [_match("old", ("a", 1.0)), {"op": "add", "id": "n"},
+                   _match("one", ("a", 3.0), ("b", 2.0), ("c", 1.0), ("d", 0.5)),
+                   _match("two", ("b", 2.5)), _match("three"),
+                   {"op": "reinforce", "id": "b"}]
+        self.assertEqual(matchlog.pending(records), [
+            "pending: one", "  3.0  [a]", "  2.0  [b]", "  1.0  [c]", "pending: three"])
+        records += [{"op": "skip", "lesson": "one"}, {"op": "add", "id": "x", "lesson": "three"}]
+        self.assertEqual(matchlog.pending(records), [])
+        self.assertEqual(matchlog.pending([]), [])
+
+    def test_pending_lists_every_lesson_before_the_first_action(self):
+        records = [_match("one", ("a", 3.0)), _match("two")]
+        self.assertEqual(matchlog.pending(records), ["pending: one", "  3.0  [a]", "pending: two"])
 
 
 if __name__ == "__main__":
